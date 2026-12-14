@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>น้อง SPPA 3D - ผู้ช่วยถามตอบนิสิต (วาทวิทยาและสื่อสารการแสดง นิเทศฯ จุฬาฯ)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --ink-blue: #162d59;
+      --ink-blue-light: #24488a;
+      --chula-pink: #e65c9c;
+      --chula-pink-soft: #fde8f1;
+      --bg-grad: linear-gradient(135deg, #f3f6fc 0%, #fdf2f7 100%);
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Prompt', sans-serif; }
+    body { background: var(--bg-grad); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+    header {
+      background: var(--ink-blue); color: white; padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      box-shadow: 0 4px 14px rgba(22, 45, 89, 0.18);
+      border-bottom: 4px solid var(--chula-pink);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: var(--chula-pink); color: white; font-weight: 700;
+      padding: 6px 12px; border-radius: 10px; font-size: 0.95rem;
+    }
+    .brand-title h1 { font-size: 1.05rem; font-weight: 600; }
+    .brand-title p { font-size: 0.76rem; color: #cbd5e1; }
+
+    .btn-settings {
+      background: rgba(255,255,255,0.14); color: white;
+      border: 1px solid rgba(255,255,255,0.3); padding: 8px 14px;
+      border-radius: 8px; cursor: pointer; font-size: 0.84rem; transition: 0.2s;
+    }
+    .btn-settings:hover { background: var(--chula-pink); border-color: var(--chula-pink); }
+
+    .container {
+      max-width: 1280px; width: 100%; margin: 18px auto; padding: 0 16px;
+      display: grid; grid-template-columns: 380px 1fr; gap: 18px; flex: 1;
+    }
+    @media (max-width: 960px) {
+      .container { grid-template-columns: 1fr; }
+      .stage-card { height: 380px !important; }
+      .main-panel { height: auto !important; min-height: 560px; }
+    }
+
+    /* Left: 3D Character */
+    .stage-card {
+      background: var(--card-bg); border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(22, 45, 89, 0.08);
+      border: 1px solid rgba(255,255,255,0.85);
+      display: flex; flex-direction: column; overflow: hidden; height: 650px;
+    }
+    .stage-header {
+      padding: 13px 16px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #eef2f6;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem;
+      background: var(--chula-pink-soft); color: #b8326e; padding: 4px 10px;
+      border-radius: 20px; font-weight: 500;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+
+    #canvas-wrap {
+      flex: 1; width: 100%; position: relative; cursor: grab;
+      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #e8eef9 65%, #f9e4ef 100%);
+    }
+    #canvas-wrap:active { cursor: grabbing; }
+    .stage-hint {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(22, 45, 89, 0.74); color: white; font-size: 0.72rem;
+      padding: 4px 12px; border-radius: 20px; pointer-events: none; white-space: nowrap;
+    }
+
+    /* Right: Tabs Panel */
+    .main-panel {
+      background: var(--card-bg); border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(22, 45, 89, 0.08);
+      border: 1px solid rgba(255,255,255,0.85);
+      display: flex; flex-direction: column; height: 650px; overflow: hidden;
+    }
+
+    .tabs-bar {
+      display: flex; background: #f1f5f9; padding: 6px; gap: 6px;
+      border-bottom: 1px solid #e2e8f0; overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1; white-space: nowrap; border: none; background: transparent;
+      padding: 9px 14px; border-radius: 10px; font-size: 0.86rem; font-weight: 500;
+      color: var(--text-muted); cursor: pointer; transition: 0.2s;
+    }
+    .tab-btn.active {
+      background: white; color: var(--ink-blue); font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    .tab-content { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-content.active { display: flex; }
+
+    /* Chat Tab */
+    .chat-banner {
+      background: #f8fafc; padding: 10px 16px; border-bottom: 1px solid #e2e8f0;
+      font-size: 0.79rem; color: var(--text-muted); display: flex;
+      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+    }
+    .pill-info { background: #e0e7ff; color: var(--ink-blue); padding: 2px 9px; border-radius: 6px; font-weight: 500; }
+
+    .chat-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg {
+      max-width: 86%; padding: 11px 15px; border-radius: 16px; font-size: 0.9rem;
+      line-height: 1.55; white-space: pre-wrap; animation: fadeIn 0.25s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    .msg-bot {
+      align-self: flex-start; background: #f1f5f9; color: var(--text-main);
+      border-bottom-left-radius: 4px; border-left: 4px solid var(--ink-blue);
+    }
+    .msg-bot .sender { font-size: 0.74rem; font-weight: 600; color: var(--ink-blue); margin-bottom: 4px; display: block; }
+    .msg-user {
+      align-self: flex-end; background: linear-gradient(135deg, var(--ink-blue), var(--ink-blue-light));
+      color: white; border-bottom-right-radius: 4px;
+    }
+    .timestamp-btn {
+      display: inline-block; margin-top: 8px; background: var(--chula-pink-soft);
+      color: #b8326e; font-size: 0.78rem; font-weight: 600; padding: 4px 10px;
+      border-radius: 12px; border: 1px solid #f9a8d4; cursor: pointer;
+    }
+    .timestamp-btn:hover { background: var(--chula-pink); color: white; }
+
+    .quick-questions {
+      padding: 8px 16px; display: flex; gap: 8px; overflow-x: auto;
+      border-top: 1px solid #f1f5f9; background: #fcfdff;
+    }
+    .quick-btn {
+      white-space: nowrap; background: white; border: 1px solid #cbd5e1;
+      color: var(--ink-blue); padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; cursor: pointer;
+    }
+    .quick-btn:hover { background: var(--chula-pink-soft); border-color: var(--chula-pink); color: #b8326e; }
+
+    .chat-input-area { padding: 12px 16px; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; background: white; }
+    .chat-input-area input {
+      flex: 1; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 12px; font-size: 0.92rem; outline: none;
+    }
+    .chat-input-area input:focus { border-color: var(--chula-pink); }
+    .btn-send {
+      background: var(--chula-pink); color: white; border: none; padding: 0 20px;
+      border-radius: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-send:hover { background: #d44788; }
+
+    /* Timetable & Curriculum Tabs */
+    .filter-bar {
+      padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.84rem; outline: none;
+    }
+    .filter-bar input { flex: 1; min-width: 160px; }
+
+    .scroll-area { flex: 1; overflow-y: auto; padding: 14px 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f1f5f9; color: var(--ink-blue); font-weight: 600; position: sticky; top: 0; }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
+    .tag-sp { background: #dbeafe; color: #1e40af; }
+    .tag-pa { background: #fce7f3; color: #9d174d; }
+    .tag-gen { background: #fef3c7; color: #92400e; }
+
+    /* Curriculum Cards */
+    .curr-section { margin-bottom: 18px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+    .curr-head { background: var(--ink-blue); color: white; padding: 8px 14px; font-size: 0.88rem; font-weight: 600; }
+    .curr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #e2e8f0; }
+    @media (max-width: 720px) { .curr-grid { grid-template-columns: 1fr; } }
+    .curr-col { background: white; padding: 12px; font-size: 0.8rem; line-height: 1.55; }
+    .curr-col h4 { color: var(--chula-pink); margin-bottom: 6px; font-size: 0.84rem; }
+
+    /* Video Tab */
+    .video-box { padding: 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .video-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .video-controls input[type="text"] { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; }
+    .btn-sm { background: var(--ink-blue); color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 0.82rem; cursor: pointer; }
+    .btn-sm.pink { background: var(--chula-pink); }
+    .player-stage {
+      background: #0f172a; border-radius: 14px; overflow: hidden; min-height: 280px;
+      display: flex; align-items: center; justify-content: center; color: #94a3b8;
+    }
+    .player-stage video, .player-stage iframe { width: 100%; height: 320px; border: none; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; justify-content: center; align-items: center; z-index: 100; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white; width: 100%; max-width: 660px; border-radius: 18px; padding: 22px;
+      max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .modal h2 { color: var(--ink-blue); font-size: 1.1rem; margin-bottom: 6px; }
+    .modal p.desc { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; }
+    .form-group textarea, .form-group input {
+      width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.86rem;
+    }
+    .form-group textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+    .btn-secondary { background: #e2e8f0; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+    .btn-primary { background: var(--ink-blue); color: white; border: none; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-badge">SPPA 3D</div>
+      <div class="brand-title">
+        <h1>น้อง SPPA ผู้ช่วยถาม-ตอบนิสิต</h1>
+        <p>ภาควิชาวาทวิทยาและสื่อสารการแสดง คณะนิเทศศาสตร์ จุฬาลงกรณ์มหาวิทยาลัย</p>
+      </div>
+    </div>
+    <button class="btn-settings" onclick="openSettings()">⚙️ ตั้งค่าเนื้อหาวิดีโอ / AI</button>
+  </header>
+
+  <main class="container">
+    <!-- 3D Character -->
+    <section class="stage-card">
+      <div class="stage-header">
+        <strong style="color: var(--ink-blue); font-size: 0.92rem;">คาแรคเตอร์ 3D น้อง SPPA</strong>
+        <span class="status-pill"><span class="status-dot"></span> <span id="avatar-state-text">พร้อมรับคำถาม</span></span>
+      </div>
+      <div id="canvas-wrap">
+        <div class="stage-hint">คลิกลากเพื่อหมุนดูตัวละคร 360°</div>
+      </div>
+    </section>
+
+    <!-- Main Right Panel -->
+    <section class="main-panel">
+      <div class="tabs-bar">
+        <button class="tab-btn active" onclick="switchTab('chat', this)">💬 ถาม-ตอบน้อง SPPA</button>
+        <button class="tab-btn" onclick="switchTab('timetable', this)">📅 ตารางสอน 2/2569</button>
+        <button class="tab-btn" onclick="switchTab('curriculum', this)">📚 แผนการศึกษา 2566</button>
+        <button class="tab-btn" onclick="switchTab('video', this)">🎬 วิดีโอประกอบ</button>
+      </div>
+
+      <!-- TAB 1: Chat -->
+      <div id="tab-chat" class="tab-content active">
+        <div class="chat-banner">
+          <span>ข้อมูลพร้อมใช้: <span class="pill-info">ตารางสอน 2/2569 + แผนการเรียน SP & PA (2566)</span></span>
+          <span id="video-status-label">วิดีโอ: รอเพิ่มเนื้อหาวิดีโอ</span>
+        </div>
+
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg msg-bot">
+            <span class="sender">น้อง SPPA • ผู้ช่วยนิสิต</span>
+สวัสดีครับ/ค่ะ น้อง SPPA ยินดีต้อนรับนิสิตภาควิชาวาทวิทยาและสื่อสารการแสดงทุกคนนะครับ! 🎭🎙️
+
+ตอนนี้น้อง SPPA มีข้อมูล **ตารางสอนภาคปลาย ปีการศึกษา 2569** และ **แผนการศึกษา (หลักสูตร พ.ศ. 2566) ทั้งสาขาวาทนิเทศและสื่อสารการแสดง** ครบเรียบร้อยแล้วครับ
+สามารถพิมพ์ถามได้เลย เช่น:
+• "วันอังคารมีเรียนวิชาอะไรบ้าง"
+• "2804255 เรียนวันไหน ห้องไหน อาจารย์อะไร"
+• "อาจารย์ PCW สอนวิชาอะไรบ้าง"
+• "ปี 3 เทอมปลาย วาทนิเทศ มีวิชาบังคับอะไรบ้าง"
+
+*(ส่วนข้อมูลจากวิดีโอ สามารถนำไฟล์หรือลิงก์ไปใส่ที่แท็บ "🎬 วิดีโอประกอบ" และวางบทพูดที่ปุ่ม "⚙️ ตั้งค่าเนื้อหาวิดีโอ" ได้เลยครับ)*
+          </div>
+        </div>
+
+        <div class="quick-questions">
+          <button class="quick-btn" onclick="askQuick('วันอังคารมีเรียนวิชาอะไรบ้าง')">📅 วันอังคารเรียนอะไร</button>
+          <button class="quick-btn" onclick="askQuick('2804255 เรียนวันไหน ห้องอะไร')">🎭 2804255 Acting/Voice</button>
+          <button class="quick-btn" onclick="askQuick('อาจารย์ PCW สอนวิชาอะไรบ้าง')">👩‍🏫 อาจารย์ PCW สอนอะไร</button>
+          <button class="quick-btn" onclick="askQuick('ปี 3 เทอมปลาย วาทนิเทศ เรียนอะไร')">📚 แผนฯ ปี 3 ปลาย SP</button>
+          <button class="quick-btn" onclick="askQuick('ปี 2 เทอมปลาย สื่อสารการแสดง เรียนอะไร')">📚 แผนฯ ปี 2 ปลาย PA</button>
+        </div>
+
+        <form class="chat-input-area" onsubmit="handleSend(event)">
+          <input type="text" id="user-input" placeholder="ถามตารางสอน รหัสวิชา อาจารย์ แผนการเรียน หรือเรื่องในวิดีโอ..." autocomplete="off" />
+          <button type="submit" class="btn-send">ส่งคำถาม</button>
+        </form>
+      </div>
+
+      <!-- TAB 2: Timetable -->
+      <div id="tab-timetable" class="tab-content">
+        <div class="filter-bar">
+          <input type="text" id="tt-search" placeholder="ค้นหารหัสวิชา, ชื่อวิชา, อาจารย์, ห้องเรียน..." oninput="renderTimetable()" />
+          <select id="tt-day" onchange="renderTimetable()">
+            <option value="">ทุกวัน (MO–FR)</option>
+            <option value="จันทร์">วันจันทร์ (MO)</option>
+            <option value="อังคาร">วันอังคาร (TU)</option>
+            <option value="พุธ">วันพุธ (WE)</option>
+            <option value="พฤหัสบดี">วันพฤหัสบดี (TH)</option>
+            <option value="ศุกร์">วันศุกร์ (FR)</option>
+          </select>
+          <select id="tt-track" onchange="renderTimetable()">
+            <option value="">ทุกกลุ่มวิชา</option>
+            <option value="SP">วาทนิเทศ (SP)</option>
+            <option value="PA">สื่อสารการแสดง (PA)</option>
+            <option value="วิชากลาง/ป.โท">วิชากลาง/ป.โท</option>
+          </select>
+        </div>
+        <div class="scroll-area">
+          <table>
+            <thead>
+              <tr>
+                <th>วัน / เวลา</th>
+                <th>กลุ่ม</th>
+                <th>รหัส & รายวิชา</th>
+                <th>ผู้สอน / ห้อง / จำนวน</th>
+              </tr>
+            </thead>
+            <tbody id="tt-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: Curriculum -->
+      <div id="tab-curriculum" class="tab-content">
+        <div class="filter-bar">
+          <select id="curr-track" onchange="renderCurriculum()">
+            <option value="SP">สาขาวาทนิเทศ (หลักสูตร พ.ศ. 2566)</option>
+            <option value="PA">สาขาสื่อสารการแสดง (หลักสูตร พ.ศ. 2566)</option>
+          </select>
+        </div>
+        <div class="scroll-area" id="curr-container"></div>
+      </div>
+
+      <!-- TAB 4: Video -->
+      <div id="tab-video" class="tab-content">
+        <div class="video-box">
+          <div style="font-size: 0.85rem; color: var(--text-muted);">
+            เลือกไฟล์วิดีโอจากเครื่อง (`.mp4`) หรือวางลิงก์ YouTube เพื่อให้นิสิตเปิดดูควบคู่กับการถามตอบน้อง SPPA
+          </div>
+          <div class="video-controls">
+            <label class="btn-sm pink" style="display:inline-block;">
+              📁 เลือกไฟล์วิดีโอ (.mp4)
+              <input type="file" accept="video/*" style="display:none;" onchange="loadLocalVideo(event)" />
+            </label>
+            <input type="text" id="yt-url-input" placeholder="หรือวางลิงก์ YouTube / ลิงก์ไฟล์ .mp4 ที่นี่..." />
+            <button class="btn-sm" onclick="loadVideoUrl()">โหลดวิดีโอ</button>
+          </div>
+          <div class="player-stage" id="player-stage">
+            <div style="text-align:center; padding: 20px;">
+              ยังไม่ได้แนบไฟล์วิดีโอ<br>
+              <small>กด "📁 เลือกไฟล์วิดีโอ (.mp4)" หรือวางลิงก์ YouTube ด้านบนได้เลยครับ</small>
+            </div>
+          </div>
+          <div style="font-size: 0.82rem; color: var(--text-muted);">
+            💡 หากต้องการให้น้อง SPPA ตอบคำถามจากเนื้อหาในวิดีโอได้ ให้กดปุ่ม <strong>"⚙️ ตั้งค่าเนื้อหาวิดีโอ / AI"</strong> ด้านบนขวาแล้ววางบทถอดเสียงพร้อมเวลา เช่น <code>[01:20] ...</code>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal">
+      <h2>ตั้งค่าเนื้อหาวิดีโออ้างอิง & ระบบ AI</h2>
+      <p class="desc">วางบทถอดเสียง (Transcript) หรือสรุปเนื้อหาจากวิดีโอ พร้อมระบุช่วงเวลาเช่น <code>[01:15]</code> เพื่อให้น้อง SPPA ตอบคำถามและคลิกข้ามไปเล่นนาทีนั้นได้ครับ</p>
+      <div class="form-group">
+        <label>ชื่อวิดีโออ้างอิง</label>
+        <input type="text" id="input-video-title" placeholder="เช่น วิดีโอแนะนำภาควิชา SPPA" />
+      </div>
+      <div class="form-group">
+        <label>เนื้อหา/บทถอดเสียงจากวิดีโอ (1 หัวข้อต่อ 1 บรรทัด)</label>
+        <textarea id="input-transcript" placeholder="[00:00] เนื้อหาช่วงแรก...&#10;[01:30] เนื้อหาช่วงที่สอง..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Gemini API Key (ไม่บังคับ — หากใส่จะช่วยให้ตอบคำถามผสมผสานได้เป็นธรรมชาติมากขึ้น)</label>
+        <input type="password" id="input-api-key" placeholder="AIzaSy... (ปล่อยว่างไว้ได้ ระบบค้นหาข้อมูลPDFและวิดีโอทำงานได้ทันที)" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeSettings()">ยกเลิก</button>
+        <button class="btn-primary" onclick="saveSettings()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ข้อมูลตารางสอนภาคการศึกษาปลาย ปีการศึกษา 2569 (จาก PDF 1)
+    // =========================================================================
+    const TIMETABLE = [
+      // วันจันทร์ (MO)
+      { day: "จันทร์", dayCode: "MO", time: "09.00-12.00 น.", track: "SP", code: "2804307", eng: "ARGUMENT /PERSU", thai: "การโต้แย้งแสดงเหตุผลและการโน้มน้าวใจ", prof: "WWC, JKP", room: "1205 PINIT", cap: "15 คน" },
+      { day: "จันทร์", dayCode: "MO", time: "13.00-16.00 น.", track: "SP", code: "2804468", eng: "SNR PROJ SP COMM", thai: "โครงการปริญญานิพนธ์วาทนิเทศ", prof: "WCC, CST, PCW", room: "AR", cap: "16 คน" },
+      { day: "จันทร์", dayCode: "MO", time: "13.00-16.00 น.", track: "PA", code: "2804381", eng: "PHYSICAL PERF S.1", thai: "การสื่อสารการแสดงฟิสิคัล (Sec 1)", prof: "KBK", room: "412 MKSW", cap: "20 คน" },
+
+      // วันอังคาร (TU)
+      { day: "อังคาร", dayCode: "TU", time: "09.00-12.00 น.", track: "วิชากลาง/ป.โท", code: "2800540", eng: "ADV ARGU/DEBATE", thai: "วิชาเฉพาะ/บัณฑิตศึกษา", prof: "PAC", room: "CDM2 MKSW", cap: "-" },
+      { day: "อังคาร", dayCode: "TU", time: "13.00-16.00 น.", track: "วิชากลาง/ป.โท", code: "2800232", eng: "CREAT WRIT MEDIA", thai: "การเขียนเชิงสร้างสรรค์ในสื่อ", prof: "TCN", room: "1208 PINIT", cap: "-" },
+      { day: "อังคาร", dayCode: "TU", time: "09.00-12.00 น.", track: "SP", code: "2804202", eng: "INTERPER/GROUP COMM", thai: "การสื่อสารระหว่างบุคคลและกลุ่ม", prof: "PCW", room: "313 MKSW", cap: "15 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "09.00-12.00 น.", track: "SP", code: "2804309", eng: "SP COMP/MSG DES", thai: "การออกแบบวารสารและวาทนิพนธ์", prof: "TCN", room: "304 MKSW", cap: "15 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "13.00-16.00 น.", track: "SP", code: "2804410", eng: "ORG COMM/CULT/ENTP", thai: "การสื่อสารองค์กร วัฒนธรรมและการประกอบการ", prof: "PCW", room: "1210 PINIT", cap: "15 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "13.00-16.00 น.", track: "SP", code: "2804314", eng: "RHET EVE DAY LIFE", thai: "วาทศาสตร์ในชีวิตประจำวัน", prof: "WWC", room: "ไม่ระบุในตาราง", cap: "15 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "09.00-12.00 น.", track: "PA", code: "2804377", eng: "PEPF MKNG II (PERF MKNG II)", thai: "สร้างสรรค์การแสดง 2", prof: "PSC", room: "CHOCBOX", cap: "25 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "09.00-12.00 น.", track: "PA", code: "2804381", eng: "PHYSICAL PERF S.2", thai: "การสื่อสารการแสดงฟิสิคัล (Sec 2)", prof: "อ.วิภาวี", room: "412 MKSW", cap: "20 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "13.00-16.00 น.", track: "PA", code: "2804472", eng: "DESI CRAFT PERE", thai: "การออกแบบและงานฝีมือเพื่อการแสดง", prof: "JSP", room: "CHOCBOX", cap: "15 คน" },
+      { day: "อังคาร", dayCode: "TU", time: "13.00-16.00 น.", track: "PA", code: "2804471", eng: "ART DI PERF", thai: "การกำกับศิลป์ในการแสดง", prof: "LSC", room: "304 MKSW", cap: "15 คน" },
+
+      // วันพุธ (WE)
+      { day: "พุธ", dayCode: "WE", time: "09.00-12.00 น.", track: "วิชากลาง/ป.โท", code: "2800119", eng: "MEDIA LAW/REG", thai: "กฎหมายและการกำกับดูแลสื่อ", prof: "CST", room: "1210 PINIT", cap: "-" },
+      { day: "พุธ", dayCode: "WE", time: "13.00-16.00 น.", track: "SP", code: "2804203", eng: "PUB SPK", thai: "การพูดต่อสาธารณชน", prof: "SSB", room: "313 MKSW", cap: "25 คน" },
+      { day: "พุธ", dayCode: "WE", time: "09.00-12.00 น.", track: "PA", code: "2804255", eng: "Acting/Voice Perf – 1", thai: "การแสดงและฝึกฝนเสียง (Sec 1)", prof: "PSC", room: "CHOCBOX", cap: "15 คน" },
+      { day: "พุธ", dayCode: "WE", time: "13.00-16.00 น.", track: "PA", code: "2804474", eng: "PA CRIT", thai: "การวิจารณ์สื่อสารการแสดง", prof: "TAW", room: "408 MKSW", cap: "15 คน" },
+
+      // วันพฤหัสบดี (TH)
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-16.00 น.", track: "วิชากลาง/ป.โท", code: "2800748", eng: "SEM ENT CREA IND", thai: "สัมมนา/ป.โท", prof: "WCC", room: "705 MKSW", cap: "-" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "18.00-21.00 น.", track: "วิชากลาง/ป.โท", code: "2800512", eng: "DISASTER COMM", thai: "ป.โท", prof: "PYN", room: "AR", cap: "-" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-17.00 น.", track: "วิชากลาง/ป.โท", code: "2800569", eng: "AES ENT MED CR RES", thai: "ป.โท", prof: "NRW, PYN, PSC, JSP, LSC", room: "411 MKSW", cap: "-" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "18.00-21.00 น.", track: "วิชากลาง/ป.โท", code: "2800540", eng: "ADV ARGU/DEBATE", thai: "ป.โท", prof: "PAC", room: "CDM2 MKSW", cap: "-" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "09.00-12.00 น.", track: "SP", code: "2804318", eng: "INTERCULT COMM", thai: "การสื่อสารระหว่างวัฒนธรรม", prof: "MVK", room: "411 MKSW", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-16.00 น.", track: "SP", code: "2804418", eng: "LEADER/COMM", thai: "ความเป็นผู้นำกับการสื่อสาร", prof: "CST", room: "ไม่ระบุในตาราง", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-16.00 น.", track: "SP", code: "2804406", eng: "CONFLICT/NEGO", thai: "การจัดการความขัดแย้งและการเจรจาต่อรอง", prof: "PCW", room: "313 MKSW", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "16.00-19.00 น. (ช่อง 16:00-17:00 ถึง 18:00-19:00)", track: "SP", code: "2804311", eng: "NONVERB COMM", thai: "การสื่อสารเชิงอวัจนะ", prof: "CST", room: "312 MKSW", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "09.00-12.00 น.", track: "PA", code: "2804255", eng: "Acting/Voice Perf – 2", thai: "การแสดงและฝึกฝนเสียง (Sec 2)", prof: "NRW", room: "CHOCBOX", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-16.00 น.", track: "PA", code: "2804388", eng: "CULT PA", thai: "สื่อสารการแสดงและวัฒนธรรม", prof: "JST", room: "409 MKSW", cap: "15 คน" },
+      { day: "พฤหัสบดี", dayCode: "TH", time: "13.00-16.00 น.", track: "PA", code: "2804255", eng: "Acting/Voice Perf – 3", thai: "การแสดงและฝึกฝนเสียง (Sec 3)", prof: "อ.ประวีร์", room: "CHOCBOX", cap: "15 คน" },
+
+      // วันศุกร์ (FR)
+      { day: "ศุกร์", dayCode: "FR", time: "09.00-12.00 น.", track: "วิชากลาง/ป.โท", code: "2800538", eng: "PRES STRGIES/TECH", thai: "ป.โท", prof: "SSB, PYN", room: "707 MKSW", cap: "-" },
+      { day: "ศุกร์", dayCode: "FR", time: "13.00-16.00 น.", track: "SP", code: "2804316", eng: "TRAN MGMNT TRANS", thai: "การบริหารการฝึกอบรมเพื่อการเปลี่ยนแปลง", prof: "PYN", room: "411 MKSW", cap: "15 คน" },
+      { day: "ศุกร์", dayCode: "FR", time: "16.00-17.00 น.", track: "SP", code: "2804423", eng: "INTERN SP", thai: "การฝึกงานทางวาทนิเทศ", prof: "CST", room: "IA", cap: "1 คน" },
+      { day: "ศุกร์", dayCode: "FR", time: "09.00-12.00 น.", track: "PA", code: "2804375", eng: "LIT/PERF WRITING S.1", thai: "วรรณกรรมกับการเขียนบทการแสดง (Sec 1)", prof: "PAC", room: "409 MKSW", cap: "16 คน" },
+      { day: "ศุกร์", dayCode: "FR", time: "09.00-12.00 น.", track: "PA", code: "2804375", eng: "LIT/PERF WRITING S.2", thai: "วรรณกรรมกับการเขียนบทการแสดง (Sec 2)", prof: "NRW", room: "1005 PINIT", cap: "15 คน" },
+      { day: "ศุกร์", dayCode: "FR", time: "13.00-16.00 น.", track: "PA", code: "2804476", eng: "AUD CAST COACH PA", thai: "การทดสอบบท การคัดเลือกและฝึกฝนเพื่อการแสดง", prof: "ATJ", room: "CHOCBOX", cap: "25 คน" },
+      { day: "ศุกร์", dayCode: "FR", time: "18.00-21.00 น.", track: "PA", code: "2804469", eng: "SNR PROJ PA", thai: "โครงการปริญญานิพนธ์สื่อสารการแสดง", prof: "PYN, PSC, LSC, JSP, NRW", room: "AR", cap: "24 คน" }
+    ];
+
+    // =========================================================================
+    // 2. ข้อมูลแผนการศึกษา หลักสูตร พ.ศ. 2566 (จาก PDF 2 & PDF 3)
+    // =========================================================================
+    const CURRICULUM = {
+      SP: [
+        {
+          year: "ปีที่ 1",
+          sem1Title: "ภาคการศึกษาต้น (รวม 18 หน่วยกิต)",
+          sem1: [
+            "5500111 ภาษาอังกฤษเพื่อการเรียนรู้ในชีวิตจริง 1 (3 นก.)",
+            "2800120 สุนทรียะในสื่อ (3 นก.)",
+            "2800121 หลักและการปฏิบัติการการสื่อสารของมนุษย์ (3 นก.)",
+            "2800230 นิเทศศึกษาและประเด็นร่วมสมัย (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "2800118 จริยธรรมการสื่อสาร [ศึกษาทั่วไปกลุ่มพิเศษ] (3 นก.)"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 18 หน่วยกิต)",
+          sem2: [
+            "5500112 ภาษาอังกฤษเพื่อการเรียนรู้ในชีวิตจริง 2 (3 นก.)",
+            "2800231 พื้นฐานการผลิตสื่อ (3 นก.)",
+            "2800232 การเขียนเชิงสร้างสรรค์ในสื่อ (3 นก.)",
+            "2800233 เทคโนโลยีสื่อใหม่และสังคมดิจิทัล (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "2800119 กฎหมายและการกำกับดูแลสื่อ [ศึกษาทั่วไปกลุ่มพิเศษ] (3 นก.)"
+          ]
+        },
+        {
+          year: "ปีที่ 2",
+          sem1Title: "ภาคการศึกษาต้น (รวม 18 หน่วยกิต)",
+          sem1: [
+            "xxxxxxx ภาษาต่างประเทศ (3 นก.)",
+            "2800234 การเล่าเรื่องดิจิทัล (3 นก.)",
+            "2800235 การออกแบบนิเทศนวัตกรรม (3 นก.)",
+            "2800236 การเป็นผู้ประกอบการด้านนิเทศศาสตร์ (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "[วิชาบังคับสาขา 3 นก.] 2804200 การสื่อสารภายในบุคคล (3 นก.)"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 18 หน่วยกิต)",
+          sem2: [
+            "xxxxxxx ภาษาต่างประเทศ (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804202 การสื่อสารระหว่างบุคคลและกลุ่ม (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804203 การพูดต่อสาธารณชน (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804311 การสื่อสารเชิงอวัจนะ (3 นก.) + เลือกเพิ่มในหมวด",
+            "[วิชาเลือกเสรี 3 นก.]"
+          ]
+        },
+        {
+          year: "ปีที่ 3",
+          sem1Title: "ภาคการศึกษาต้น (รวม 21 หน่วยกิต)",
+          sem1: [
+            "[วิชาบังคับสาขา 6 นก.] 2804300 ปรัชญาวาทศาสตร์ (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804410 การสื่อสารองค์กร วัฒนธรรมและการประกอบการ (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804355 หลักและเทคนิคการสัมภาษณ์ (3 นก.)",
+            "[วิชาเลือกสาขา] 2804333 เทคนิคการประชุมในโลกจริงและโลกเสมือน (3 นก.)",
+            "[วิชาเลือกสาขา] 2804324 หลักการเป็นพิธีกรผู้ประกาศและผู้นำเสนอฯ (3 นก.)",
+            "[วิชาเลือกสาขา] 2804316 การบริหารการฝึกอบรมเพื่อการเปลี่ยนแปลง (3 นก.)",
+            "[รายวิชาโท 6 นก.] + [รายวิชาเลือกเสรี 3 นก.]"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 21 หน่วยกิต)",
+          sem2: [
+            "[วิชาบังคับสาขา 6 นก.] 2804307 การโต้แย้งแสดงเหตุผลและการโน้มน้าวใจ (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804309 การออกแบบวารสารและวาทนิพนธ์ (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804318 การสื่อสารระหว่างวัฒนธรรม (3 นก.)",
+            "[วิชาเลือกสาขา] 2804406 การจัดการความขัดแย้งและการเจรจาต่อรอง (3 นก.)",
+            "[วิชาเลือกสาขา] 2804305 การสื่อสารทางธุรกิจ (3 นก.)",
+            "[วิชาเลือกสาขา] 2804344 การวิเคราะห์พฤติกรรมภาษา (3 นก.)",
+            "[รายวิชาโท 9 นก.]"
+          ]
+        },
+        {
+          year: "ปีที่ 4",
+          sem1Title: "ภาคการศึกษาต้น (รวม 9 หน่วยกิต)",
+          sem1: [
+            "[วิชาบังคับสาขา 3 นก.] 2804410 การสื่อสารองค์กร วัฒนธรรมและการประกอบการ (3 นก. - หมายเหตุในแผน)",
+            "[วิชาบังคับสาขา] 2804423 การฝึกงานทางวาทนิเทศ (3 นก.)",
+            "[วิชาเลือกสาขา 3 นก.] 2804400 วาทนิเทศวัฒนธรรมประชานิยม (3 นก.)",
+            "[วิชาเลือกสาขา] 2804421 กลยุทธ์และเทคนิคการนำเสนอแบบมืออาชีพ (3 นก.)",
+            "[รายวิชาโท 3 นก.]"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 6 หน่วยกิต)",
+          sem2: [
+            "[วิชาบังคับสาขา 3 นก.] 2804468 โครงการปริญญานิพนธ์วาทนิเทศ (3 นก.)",
+            "[วิชาเลือกสาขา 3 นก.] 2804418 ความเป็นผู้นำกับการสื่อสาร (3 นก.)",
+            "[วิชาเลือกสาขา] 2804413 การเล่าเรื่องและการสร้างสรรค์เชิงวาทศาสตร์ในสื่อใหม่ (3 นก.)"
+          ]
+        }
+      ],
+      PA: [
+        {
+          year: "ปีที่ 1",
+          sem1Title: "ภาคการศึกษาต้น (รวม 18 หน่วยกิต)",
+          sem1: [
+            "5500111 ภาษาอังกฤษเพื่อการเรียนรู้ในชีวิตจริง 1 (3 นก.)",
+            "2800120 สุนทรียะในสื่อ (3 นก.)",
+            "2800121 หลักและการปฏิบัติการการสื่อสารของมนุษย์ (3 นก.)",
+            "2800230 นิเทศศึกษาและประเด็นร่วมสมัย (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "2800118 จริยธรรมการสื่อสาร [ศึกษาทั่วไปกลุ่มพิเศษ] (3 นก.)"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 18 หน่วยกิต)",
+          sem2: [
+            "5500112 ภาษาอังกฤษเพื่อการเรียนรู้ในชีวิตจริง 2 (3 นก.)",
+            "2800231 พื้นฐานการผลิตสื่อ (3 นก.)",
+            "2800232 การเขียนเชิงสร้างสรรค์ในสื่อ (3 นก.)",
+            "2800233 เทคโนโลยีสื่อใหม่และสังคมดิจิทัล (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "2800119 กฎหมายและการกำกับดูแลสื่อ [ศึกษาทั่วไปกลุ่มพิเศษ] (3 นก.)"
+          ]
+        },
+        {
+          year: "ปีที่ 2",
+          sem1Title: "ภาคการศึกษาต้น (รวม 18 หน่วยกิต)",
+          sem1: [
+            "xxxxxxx ภาษาต่างประเทศ (3 นก.)",
+            "2800234 การเล่าเรื่องดิจิทัล (3 นก.)",
+            "2800235 การออกแบบนิเทศนวัตกรรม (3 นก.)",
+            "2800236 การเป็นผู้ประกอบการด้านนิเทศศาสตร์ (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "[วิชาบังคับสาขา 3 นก.] 2804254 ปริทรรศน์สื่อสารการแสดง (3 นก.)"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 18 หน่วยกิต)",
+          sem2: [
+            "xxxxxxx ภาษาต่างประเทศ (3 นก.)",
+            "xxxxxxx รายวิชาศึกษาทั่วไป (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804255 การแสดงและฝึกฝนเสียง (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804375 วรรณกรรมกับการเขียนบทการแสดง (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804380 การออกแบบการเคลื่อนไหวในการแสดง (3 นก.)",
+            "[วิชาเลือกสาขา] 2804472 การออกแบบและงานฝีมือเพื่อการแสดง (3 นก.)",
+            "[วิชาเลือกเสรี 3 นก.]"
+          ]
+        },
+        {
+          year: "ปีที่ 3",
+          sem1Title: "ภาคการศึกษาต้น (รวม 21 หน่วยกิต)",
+          sem1: [
+            "[วิชาบังคับสาขา 6 นก.] 2804378 สื่อสารการแสดงเพื่อสังคม (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804376 การสร้างสรรค์การแสดง 1 (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804379 การแสดงมิวสิคัล (3 นก.)",
+            "[วิชาเลือกสาขา] 2804391 การแสดงในสื่อ (3 นก.)",
+            "[วิชาเลือกสาขา] 2804381 การสื่อสารการแสดงฟิสิคัล (3 นก.)",
+            "[รายวิชาโท 6 นก.] + [รายวิชาเลือกเสรี 3 นก.]"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 21 หน่วยกิต)",
+          sem2: [
+            "[วิชาบังคับสาขา 6 นก.] 2804465 การฝึกงานวิชาชีพสื่อสารการแสดง (3 นก.)",
+            "[วิชาบังคับสาขา 6 นก.] 2804377 สร้างสรรค์การแสดง 2 (3 นก.)",
+            "[วิชาเลือกสาขา 6 นก.] 2804471 การกำกับศิลป์ในการแสดง (3 นก.)",
+            "[วิชาเลือกสาขา] 2804476 การทดสอบบท การคัดเลือกและฝึกฝนเพื่อการแสดง (3 นก.)",
+            "[รายวิชาโท 9 นก.]"
+          ]
+        },
+        {
+          year: "ปีที่ 4",
+          sem1Title: "ภาคการศึกษาต้น (รวม 9 หน่วยกิต)",
+          sem1: [
+            "[วิชาบังคับสาขา 3 นก.] 2804464 การวิจัยสื่อสารการแสดง (3 นก.)",
+            "[วิชาเลือกสาขา 3 นก.] 2804477 สื่อสารการแสดงเพื่อการฝึกอบรม (3 นก.)",
+            "[วิชาเลือกสาขา] 2804384 เรื่องคัดเฉพาะสื่อสารการแสดง 1 (3 นก.)",
+            "[รายวิชาโท 3 นก.]"
+          ],
+          sem2Title: "ภาคการศึกษาปลาย (รวม 6 หน่วยกิต)",
+          sem2: [
+            "[วิชาบังคับสาขา 3 นก.] 2804469 โครงการปริญญานิพนธ์สื่อสารการแสดง (3 นก.)",
+            "[วิชาเลือกสาขา 3 นก.] 2804474 การวิจารณ์สื่อสารการแสดง (3 นก.)"
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. การจัดการข้อมูลวิดีโอ & Settings
+    // =========================================================================
+    let videoTitle = localStorage.getItem('sppa_video_title') || '';
+    let videoTranscript = localStorage.getItem('sppa_transcript') || '';
+    let geminiApiKey = localStorage.getItem('sppa_api_key') || '';
+    let currentVideoType = ''; // 'html5' | 'youtube'
+    let currentYtId = '';
+
+    function syncVideoLabel() {
+      const el = document.getElementById('video-status-label');
+      el.textContent = videoTranscript.trim()
+        ? `วิดีโอ: ${videoTitle || 'โหลดเนื้อหาแล้ว'}`
+        : 'วิดีโอ: รอเพิ่มเนื้อหา (ใส่ได้ที่ ⚙️ ตั้งค่า)';
+    }
+    syncVideoLabel();
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      else {
+        const idx = { chat: 0, timetable: 1, curriculum: 2, video: 3 }[tabId];
+        document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+      }
+      document.getElementById(`tab-${tabId}`).classList.add('active');
+    }
+
+    // Render Timetable Table
+    function renderTimetable() {
+      const q = document.getElementById('tt-search').value.toLowerCase().trim();
+      const dayF = document.getElementById('tt-day').value;
+      const trackF = document.getElementById('tt-track').value;
+      const tbody = document.getElementById('tt-tbody');
+
+      const filtered = TIMETABLE.filter(c => {
+        if (dayF && c.day !== dayF) return false;
+        if (trackF && c.track !== trackF) return false;
+        if (q) {
+          const hay = `${c.code} ${c.eng} ${c.thai} ${c.prof} ${c.room} ${c.day}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = filtered.map(c => {
+        const tagClass = c.track === 'SP' ? 'tag-sp' : (c.track === 'PA' ? 'tag-pa' : 'tag-gen');
+        return `<tr>
+          <td><strong>${c.day} (${c.dayCode})</strong><br><span style="color:#64748b">${c.time}</span></td>
+          <td><span class="tag ${tagClass}">${c.track}</span></td>
+          <td><strong>${c.code}</strong> ${c.eng}<br><span style="color:#475569">${c.thai}</span></td>
+          <td>อ. ${c.prof}<br>ห้อง: <strong>${c.room}</strong> | รับ: ${c.cap}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">ไม่พบรายวิชาที่ค้นหา</td></tr>';
+    }
+    renderTimetable();
+
+    // Render Curriculum
+    function renderCurriculum() {
+      const track = document.getElementById('curr-track').value;
+      const container = document.getElementById('curr-container');
+      container.innerHTML = CURRICULUM[track].map(y => `
+        <div class="curr-section">
+          <div class="curr-head">${y.year} — ${track === 'SP' ? 'สาขาวาทนิเทศ' : 'สาขาสื่อสารการแสดง'}</div>
+          <div class="curr-grid">
+            <div class="curr-col">
+              <h4>${y.sem1Title}</h4>
+              <ul style="padding-left:16px;">${y.sem1.map(i => `<li>${i}</li>`).join('')}</ul>
+            </div>
+            <div class="curr-col">
+              <h4>${y.sem2Title}</h4>
+              <ul style="padding-left:16px;">${y.sem2.map(i => `<li>${i}</li>`).join('')}</ul>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    renderCurriculum();
+
+    // Video Player Helpers
+    function loadLocalVideo(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      currentVideoType = 'html5';
+      document.getElementById('player-stage').innerHTML = `<video id="sppa-video" controls src="${url}"></video>`;
+    }
+
+    function extractYoutubeId(url) {
+      const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    function loadVideoUrl() {
+      const url = document.getElementById('yt-url-input').value.trim();
+      if (!url) return;
+      const ytId = extractYoutubeId(url);
+      if (ytId) {
+        currentVideoType = 'youtube';
+        currentYtId = ytId;
+        document.getElementById('player-stage').innerHTML = `<iframe id="sppa-yt" src="https://www.youtube.com/embed/${ytId}" allowfullscreen></iframe>`;
+      } else {
+        currentVideoType = 'html5';
+        document.getElementById('player-stage').innerHTML = `<video id="sppa-video" controls src="${url}"></video>`;
+      }
+    }
+
+    function seekVideoTo(tsStr) {
+      const m = tsStr.match(/(\d{1,2}):(\d{2})/);
+      if (!m) return;
+      const secs = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      switchTab('video');
+      if (currentVideoType === 'html5') {
+        const v = document.getElementById('sppa-video');
+        if (v) { v.currentTime = secs; v.play(); }
+      } else if (currentVideoType === 'youtube' && currentYtId) {
+        document.getElementById('player-stage').innerHTML =
+          `<iframe id="sppa-yt" src="https://www.youtube.com/embed/${currentYtId}?start=${secs}&autoplay=1" allow="autoplay" allowfullscreen></iframe>`;
+      }
+    }
+
+    // =========================================================================
+    // 4. ตัวละคร 3D น้อง SPPA (Three.js)
+    // =========================================================================
+    let avatarState = 'idle';
+    let speakUntil = 0;
+
+    function setAvatarState(state, durationMs = 0) {
+      avatarState = state;
+      const badge = document.getElementById('avatar-state-text');
+      if (state === 'thinking') badge.textContent = 'กำลังค้นหาข้อมูล...';
+      else if (state === 'speaking') {
+        badge.textContent = 'กำลังตอบคำถามนิสิต';
+        speakUntil = Date.now() + durationMs;
+      } else badge.textContent = 'พร้อมรับคำถาม';
+    }
+
+    (function init3D() {
+      const container = document.getElementById('canvas-wrap');
+      if (typeof THREE === 'undefined') {
+        container.innerHTML = '<div style="padding:24px;text-align:center;color:#64748b;">โหลดตัวแสดงผล 3D ไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต) แต่ระบบข้อมูลและแชทใช้งานได้ปกติครับ</div>';
+        return;
+      }
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 1.45, 4.3);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.9); keyLight.position.set(3, 5, 4); scene.add(keyLight);
+      const rimLight = new THREE.PointLight(0xe65c9c, 0.85, 10); rimLight.position.set(-2.5, 2.5, -1.5); scene.add(rimLight);
+
+      const character = new THREE.Group(); scene.add(character);
+      const matInkBlue = new THREE.MeshStandardMaterial({ color: 0x162d59, roughness: 0.45 });
+      const matPink = new THREE.MeshStandardMaterial({ color: 0xe65c9c, roughness: 0.35 });
+      const matSkin = new THREE.MeshStandardMaterial({ color: 0xffdfc4, roughness: 0.5 });
+      const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+      const matDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+      const matGold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3 });
+      const matGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      const stageRing = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.08, 36), matInkBlue);
+      stageRing.position.y = 0.04; character.add(stageRing);
+      const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.03, 12, 40), new THREE.MeshBasicMaterial({ color: 0xe65c9c }));
+      glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.09; character.add(glowRing);
+
+      const bodyGroup = new THREE.Group(); character.add(bodyGroup);
+      const legGeo = new THREE.CylinderGeometry(0.11, 0.1, 0.55, 16);
+      const leftLeg = new THREE.Mesh(legGeo, matDark); leftLeg.position.set(-0.2, 0.36, 0); bodyGroup.add(leftLeg);
+      const rightLeg = new THREE.Mesh(legGeo, matDark); rightLeg.position.set(0.2, 0.36, 0); bodyGroup.add(rightLeg);
+
+      const shoeGeo = new THREE.SphereGeometry(0.14, 16, 12);
+      const leftShoe = new THREE.Mesh(shoeGeo, matWhite); leftShoe.scale.set(1, 0.65, 1.4); leftShoe.position.set(-0.2, 0.12, 0.05); bodyGroup.add(leftShoe);
+      const rightShoe = new THREE.Mesh(shoeGeo, matWhite); rightShoe.scale.set(1, 0.65, 1.4); rightShoe.position.set(0.2, 0.12, 0.05); bodyGroup.add(rightShoe);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.78, 24), matInkBlue);
+      torso.position.y = 0.98; bodyGroup.add(torso);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.06, 12, 24), matPink);
+      collar.rotation.x = Math.PI / 2; collar.position.y = 1.36; bodyGroup.add(collar);
+      const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), matGold);
+      badge.position.set(0.18, 1.15, 0.36); bodyGroup.add(badge);
+
+      const armGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.52, 16);
+      const leftArmGroup = new THREE.Group(); leftArmGroup.position.set(-0.46, 1.25, 0); bodyGroup.add(leftArmGroup);
+      const leftArm = new THREE.Mesh(armGeo, matInkBlue); leftArm.position.set(0, -0.22, 0.1); leftArm.rotation.x = -0.6; leftArmGroup.add(leftArm);
+      const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 14), matSkin); leftHand.position.set(0, -0.42, 0.28); leftArmGroup.add(leftHand);
+
+      const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.04), matWhite);
+      tablet.position.set(0.05, -0.35, 0.44); tablet.rotation.set(-0.4, 0.25, 0); leftArmGroup.add(tablet);
+      const tabletScreen = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.045), matGlow);
+      tabletScreen.position.copy(tablet.position); tabletScreen.rotation.copy(tablet.rotation); leftArmGroup.add(tabletScreen);
+
+      const rightArmGroup = new THREE.Group(); rightArmGroup.position.set(0.46, 1.25, 0); bodyGroup.add(rightArmGroup);
+      const rightArm = new THREE.Mesh(armGeo, matInkBlue); rightArm.position.set(0, -0.22, 0); rightArm.rotation.z = 0.22; rightArmGroup.add(rightArm);
+      const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 14), matSkin); rightHand.position.set(0.06, -0.48, 0); rightArmGroup.add(rightHand);
+
+      const headGroup = new THREE.Group(); headGroup.position.set(0, 1.72, 0); bodyGroup.add(headGroup);
+      headGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 28), matSkin));
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), matDark);
+      hair.rotation.x = -0.22; hair.position.y = 0.04; headGroup.add(hair);
+      const headband = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 12, 28, Math.PI), matPink);
+      headband.position.y = 0.05; headGroup.add(headband);
+
+      const eyeGeo = new THREE.SphereGeometry(0.055, 16, 16);
+      const leftEye = new THREE.Mesh(eyeGeo, matDark); leftEye.position.set(-0.14, 0.02, 0.38); headGroup.add(leftEye);
+      const rightEye = new THREE.Mesh(eyeGeo, matDark); rightEye.position.set(0.14, 0.02, 0.38); headGroup.add(rightEye);
+
+      const matCheek = new THREE.MeshBasicMaterial({ color: 0xf9a8d4 });
+      const leftCheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), matCheek);
+      leftCheek.scale.set(1.2, 0.6, 0.4); leftCheek.position.set(-0.23, -0.08, 0.34); headGroup.add(leftCheek);
+      const rightCheek = leftCheek.clone(); rightCheek.position.x = 0.23; headGroup.add(rightCheek);
+
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 10, 20, Math.PI), matPink);
+      smile.rotation.z = Math.PI; smile.position.set(0, -0.1, 0.39); headGroup.add(smile);
+
+      const micEar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 16), matPink);
+      micEar.rotation.z = Math.PI / 2; micEar.position.set(0.43, -0.02, 0); headGroup.add(micEar);
+      const micBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 10), matWhite);
+      micBoom.rotation.z = Math.PI / 2.3; micBoom.rotation.y = -0.6; micBoom.position.set(0.32, -0.12, 0.26); headGroup.add(micBoom);
+      const micTip = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), matDark);
+      micTip.position.set(0.16, -0.16, 0.39); headGroup.add(micTip);
+
+      let isDragging = false, prevX = 0, targetRotY = -0.15;
+      character.rotation.y = targetRotY;
+      container.addEventListener('pointerdown', (e) => { isDragging = true; prevX = e.clientX; });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        targetRotY += (e.clientX - prevX) * 0.01;
+        prevX = e.clientX;
+      });
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        if (avatarState === 'speaking' && Date.now() > speakUntil) setAvatarState('idle');
+        character.rotation.y += (targetRotY - character.rotation.y) * 0.1;
+
+        const eyeScaleY = (t % 3.6 > 3.45) ? 0.1 : 1.0;
+        leftEye.scale.y = eyeScaleY; rightEye.scale.y = eyeScaleY;
+
+        if (avatarState === 'idle') {
+          bodyGroup.position.y = Math.sin(t * 2) * 0.02;
+          headGroup.rotation.set(0, 0, Math.sin(t * 1.2) * 0.03);
+          rightArmGroup.rotation.z = Math.sin(t * 1.5) * 0.04;
+        } else if (avatarState === 'thinking') {
+          bodyGroup.position.y = Math.sin(t * 3) * 0.025;
+          headGroup.rotation.set(-0.08, 0, 0.15);
+          rightArmGroup.rotation.z = 0.4;
+        } else if (avatarState === 'speaking') {
+          bodyGroup.position.y = Math.abs(Math.sin(t * 7)) * 0.04;
+          headGroup.rotation.set(Math.sin(t * 9) * 0.08, 0, Math.sin(t * 4) * 0.05);
+          rightArmGroup.rotation.z = 0.45 + Math.sin(t * 8) * 0.35;
+        }
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    // =========================================================================
+    // 5. ระบบตอบคำถามอัจฉริยะ (ตารางสอน + แผนการศึกษา + วิดีโอ)
+    // =========================================================================
+    const chatBox = document.getElementById('chat-messages');
+
+    function appendMessage(text, isUser, timestampHint = '') {
+      const div = document.createElement('div');
+      div.className = `msg ${isUser ? 'msg-user' : 'msg-bot'}`;
+      if (!isUser) {
+        const sender = document.createElement('span');
+        sender.className = 'sender';
+        sender.textContent = 'น้อง SPPA • ผู้ช่วยนิสิต';
+        div.appendChild(sender);
+      }
+      div.appendChild(document.createTextNode(text));
+
+      if (timestampHint) {
+        const btn = document.createElement('button');
+        btn.className = 'timestamp-btn';
+        btn.textContent = `🎬 ดูในวิดีโอนาที: ${timestampHint}`;
+        btn.onclick = () => seekVideoTo(timestampHint);
+        div.appendChild(document.createElement('br'));
+        div.appendChild(btn);
+      }
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function askQuick(q) {
+      document.getElementById('user-input').value = q;
+      handleSend(new Event('submit'));
+    }
+
+    function answerFromLocalKnowledge(q) {
+      const qLow = q.toLowerCase();
+
+      // 1) ค้นหาด้วยรหัสวิชา (7 หลัก เช่น 2804255)
+      const codeMatch = q.match(/\b(28\d{5}|55\d{5})\b/);
+      if (codeMatch) {
+        const code = codeMatch[1];
+        const ttHits = TIMETABLE.filter(c => c.code === code);
+        const currHits = [];
+        ['SP', 'PA'].forEach(tr => {
+          CURRICULUM[tr].forEach(y => {
+            y.sem1.filter(s => s.includes(code)).forEach(s => currHits.push(`${tr === 'SP' ? 'วาทนิเทศ' : 'สื่อสารการแสดง'} ${y.year} ต้น: ${s}`));
+            y.sem2.filter(s => s.includes(code)).forEach(s => currHits.push(`${tr === 'SP' ? 'วาทนิเทศ' : 'สื่อสารการแสดง'} ${y.year} ปลาย: ${s}`));
+          });
+        });
+
+        if (ttHits.length || currHits.length) {
+          let ans = `ข้อมูลรายวิชารหัส ${code} ครับ:\n`;
+          if (ttHits.length) {
+            ans += `\n📅 ตารางสอนภาคปลาย 2569:\n` + ttHits.map(c =>
+              `• [${c.track}] ${c.eng} (${c.thai})\n  วัน${c.day} เวลา ${c.time} | ห้อง ${c.room} | อ. ${c.prof} | รับ ${c.cap}`
+            ).join('\n');
+          } else {
+            ans += `\n📅 ไม่พบวิชานี้เปิดสอนในตารางภาคปลาย 2569 (อาจเปิดสอนในภาคต้นครับ)`;
+          }
+          if (currHits.length) {
+            ans += `\n\n📚 ในแผนการศึกษา (หลักสูตร 2566):\n• ` + currHits.join('\n• ');
+          }
+          return { answer: ans, timestamp: '' };
+        }
+      }
+
+      // 2) ค้นหาตามวัน (จันทร์-ศุกร์)
+      const dayMap = [
+        { keys: ['จันทร์', 'mo'], day: 'จันทร์' },
+        { keys: ['อังคาร', 'tu'], day: 'อังคาร' },
+        { keys: ['พุธ', 'we'], day: 'พุธ' },
+        { keys: ['พฤหัส', 'th'], day: 'พฤหัสบดี' },
+        { keys: ['ศุกร์', 'fr'], day: 'ศุกร์' }
+      ];
+      const matchedDay = dayMap.find(d => d.keys.some(k => qLow.includes(k)));
+      if (matchedDay) {
+        let list = TIMETABLE.filter(c => c.day === matchedDay.day);
+        if (qLow.includes('วาท') || qLow.includes('sp')) list = list.filter(c => c.track === 'SP');
+        else if (qLow.includes('การแสดง') || qLow.includes('pa')) list = list.filter(c => c.track === 'PA');
+
+        const ans = `📅 ตารางสอนวัน${matchedDay.day} (ภาคปลาย 2569) มี ${list.length} รายวิชา ดังนี้ครับ:\n\n` +
+          list.map(c => `• [${c.track}] ${c.time}\n  ${c.code} ${c.eng} (${c.thai})\n  อ. ${c.prof} | ห้อง ${c.room}`).join('\n\n');
+        return { answer: ans, timestamp: '' };
+      }
+
+      // 3) ค้นหาแผนการศึกษาตามชั้นปี + สาขา
+      const yearMatch = q.match(/ปี\s*(?:ที่)?\s*([1-4])/);
+      if (yearMatch || qLow.includes('แผนการเรียน') || qLow.includes('แผนการศึกษา') || qLow.includes('หลักสูตร')) {
+        const yIdx = yearMatch ? parseInt(yearMatch[1], 10) - 1 : -1;
+        const tracks = (qLow.includes('การแสดง') || qLow.includes('pa')) ? ['PA'] :
+                       (qLow.includes('วาท') || qLow.includes('sp')) ? ['SP'] : ['SP', 'PA'];
+        if (yIdx >= 0 && yIdx <= 3) {
+          let ans = '';
+          tracks.forEach(tr => {
+            const yObj = CURRICULUM[tr][yIdx];
+            ans += `📚 แผนการศึกษา ${tr === 'SP' ? 'สาขาวาทนิเทศ' : 'สาขาสื่อสารการแสดง'} (${yObj.year}):\n`;
+            if (!qLow.includes('ปลาย')) ans += `\n${yObj.sem1Title}:\n• ` + yObj.sem1.join('\n• ') + '\n';
+            if (!qLow.includes('ต้น')) ans += `\n${yObj.sem2Title}:\n• ` + yObj.sem2.join('\n• ') + '\n';
+            ans += '\n';
+          });
+          return { answer: ans.trim(), timestamp: '' };
+        }
+      }
+
+      // 4) ค้นหาจากชื่ออาจารย์ ห้องเรียน หรือชื่อวิชาในตารางสอน
+      const ttMatches = TIMETABLE.filter(c => {
+        const tokens = qLow.split(/\s+/).filter(w => w.length >= 2 && !['อาจารย์', 'อ.', 'สอน', 'วิชา', 'อะไร', 'บ้าง', 'ห้อง', 'เรียน', 'ที่ไหน', 'วันไหน', 'ของ', 'ใน'].includes(w));
+        return tokens.some(t => `${c.code} ${c.eng} ${c.thai} ${c.prof} ${c.room}`.toLowerCase().includes(t));
+      });
+      if (ttMatches.length > 0 && ttMatches.length <= 12) {
+        const ans = `พบข้อมูลในตารางสอนภาคปลาย 2569 ที่เกี่ยวข้อง (${ttMatches.length} รายการ):\n\n` +
+          ttMatches.map(c => `• [${c.track}] ${c.code} ${c.eng} (${c.thai})\n  วัน${c.day} ${c.time} | ห้อง ${c.room} | อ. ${c.prof} | รับ ${c.cap}`).join('\n\n');
+        return { answer: ans, timestamp: '' };
+      }
+
+      // 5) ค้นหาจากเนื้อหาวิดีโอ (Transcript)
+      if (videoTranscript.trim()) {
+        const lines = videoTranscript.split(/\n+/).map(l => l.trim()).filter(Boolean);
+        let tokens = [];
+        if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+          tokens = [...new Intl.Segmenter('th', { granularity: 'word' }).segment(qLow)]
+            .filter(s => s.isWordLike && s.segment.length >= 2).map(s => s.segment);
+        } else tokens = qLow.split(/\s+/).filter(w => w.length >= 2);
+
+        const stop = new Set(['อะไร', 'บ้าง', 'ยังไง', 'อย่างไร', 'ไหม', 'ครับ', 'ค่ะ', 'อยาก', 'ทราบ', 'ได้', 'ที่ไหน', 'ต้อง', 'การ', 'ของ', 'ใน']);
+        const terms = tokens.filter(t => !stop.has(t));
+        let bestLine = '', bestScore = 0;
+        for (const line of lines) {
+          let score = 0;
+          terms.forEach(t => { if (line.toLowerCase().includes(t)) score += t.length; });
+          if (score > bestScore) { bestScore = score; bestLine = line; }
+        }
+        if (bestScore > 0) {
+          const tm = bestLine.match(/\[([^\]]+)\]/);
+          return {
+            answer: `จากเนื้อหาในวิดีโอ (${videoTitle || 'วิดีโอภาควิชา'}):\n\n${bestLine.replace(/\[[^\]]+\]\s*/, '')}`,
+            timestamp: tm ? tm[1] : ''
+          };
+        }
+      }
+
+      return {
+        answer: 'ขออภัยครับ น้อง SPPA ยังไม่พบคำตอบที่ตรงกับคำถามนี้\n\nลองถามด้วย:\n• รหัสวิชา 7 หลัก (เช่น 2804255)\n• ชื่อวัน (เช่น วันจันทร์, วันอังคาร PA)\n• ชื่อย่ออาจารย์หรือห้องเรียน (เช่น PCW, CHOCBOX, PINIT)\n• ชั้นปีและสาขา (เช่น ปี 3 เทอมปลาย วาทนิเทศ)\nหรือลองเพิ่มเนื้อหาวิดีโอที่ปุ่ม "⚙️ ตั้งค่าเนื้อหาวิดีโอ" ครับ',
+        timestamp: ''
+      };
+    }
+
+    async function handleSend(e) {
+      e.preventDefault();
+      const input = document.getElementById('user-input');
+      const question = input.value.trim();
+      if (!question) return;
+
+      input.value = '';
+      appendMessage(question, true);
+      setAvatarState('thinking');
+
+      let replyText = '';
+      let foundTs = '';
+
+      if (geminiApiKey) {
+        try {
+          const contextData = `ตารางสอนภาคปลาย 2569:\n${JSON.stringify(TIMETABLE)}\n\nแผนการศึกษา 2566:\n${JSON.stringify(CURRICULUM)}\n\nเนื้อหาวิดีโอ (${videoTitle}):\n${videoTranscript || 'ยังไม่มีข้อมูลวิดีโอ'}`;
+          const prompt = `คุณคือ "น้อง SPPA" ผู้ช่วยถามตอบนิสิตประจำภาควิชาวาทวิทยาและสื่อสารการแสดง คณะนิเทศศาสตร์ จุฬาฯ
+ตอบคำถามอย่างสุภาพ สดใส ชัดเจน โดยอ้างอิงจากข้อมูลที่ให้มาด้านล่างเท่านั้น ห้ามแต่งข้อมูลเพิ่มเอง หากอ้างอิงจากวิดีโอให้ระบุช่วงเวลา [mm:ss] ด้วย
+
+${contextData}
+
+คำถามของนิสิต: ${question}`;
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          });
+          const data = await res.json();
+          replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const tm = replyText.match(/\[(\d{1,2}:\d{2}[^\]]*)\]/);
+          if (tm) foundTs = tm[1];
+        } catch (err) {
+          replyText = '';
+        }
+      }
+
+      if (!replyText) {
+        await new Promise(r => setTimeout(r, 450));
+        const res = answerFromLocalKnowledge(question);
+        replyText = res.answer;
+        foundTs = res.timestamp;
+      }
+
+      appendMessage(replyText, false, foundTs);
+      setAvatarState('speaking', Math.min(5500, Math.max(2200, replyText.length * 30)));
+    }
+
+    // Modal Controls
+    function openSettings() {
+      document.getElementById('input-video-title').value = videoTitle;
+      document.getElementById('input-transcript').value = videoTranscript;
+      document.getElementById('input-api-key').value = geminiApiKey;
+      document.getElementById('settings-modal').classList.add('open');
+    }
+    function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+    function saveSettings() {
+      videoTitle = document.getElementById('input-video-title').value.trim();
+      videoTranscript = document.getElementById('input-transcript').value.trim();
+      geminiApiKey = document.getElementById('input-api-key').value.trim();
+      localStorage.setItem('sppa_video_title', videoTitle);
+      localStorage.setItem('sppa_transcript', videoTranscript);
+      localStorage.setItem('sppa_api_key', geminiApiKey);
+      syncVideoLabel();
+      closeSettings();
+      appendMessage('บันทึกข้อมูลวิดีโอเรียบร้อยแล้วครับ! ลองถามคำถามเกี่ยวกับวิดีโอได้เลยครับ 🎬', false);
+      setAvatarState('speaking', 2200);
+    }
+  </script>
+</body>
+</html>
